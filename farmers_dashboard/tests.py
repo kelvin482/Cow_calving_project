@@ -586,6 +586,12 @@ class FarmersDashboardViewTests(TestCase):
         self.assertEqual(thread.assigned_veterinary_user, vet_user)
         self.assertEqual(thread.provider_name_snapshot, "Grace Wairimu")
         self.assertContains(response, "I need help reviewing a calving case today.")
+        vet_notification = Notification.objects.get(
+            recipient=vet_user,
+            notification_type=Notification.TYPE_NEW_FARMER_MESSAGE,
+            thread=thread,
+        )
+        self.assertIsNone(vet_notification.read_at)
 
         self.client.force_login(vet_user)
         vet_response = self.client.get(
@@ -595,6 +601,31 @@ class FarmersDashboardViewTests(TestCase):
         self.assertEqual(vet_response.status_code, 200)
         self.assertContains(vet_response, "Grace Wairimu")
         self.assertContains(vet_response, "I need help reviewing a calving case today.")
+        vet_notification.refresh_from_db()
+        self.assertIsNotNone(vet_notification.read_at)
+
+        reply_response = self.client.post(
+            reverse("veterinary_dashboard:messages_thread", args=[thread.pk]),
+            data={"body": "Please keep her comfortable and send another update soon."},
+            follow=True,
+        )
+        self.assertEqual(thread.messages.count(), 2)
+        self.assertContains(reply_response, "Reply sent to the farmer.")
+        farmer_notification = Notification.objects.get(
+            recipient=self.user,
+            notification_type=Notification.TYPE_PROVIDER_REPLIED,
+            thread=thread,
+        )
+        self.assertIsNone(farmer_notification.read_at)
+
+        self.client.force_login(self.user)
+        farmer_response = self.client.get(
+            reverse("farmers_dashboard:messages_thread", args=[thread.pk])
+        )
+        self.assertEqual(farmer_response.status_code, 200)
+        self.assertContains(farmer_response, "Please keep her comfortable and send another update soon.")
+        farmer_notification.refresh_from_db()
+        self.assertIsNotNone(farmer_notification.read_at)
 
     def test_farmer_message_thread_marks_vet_reply_notification_read_on_open(self):
         self._login_farmer()

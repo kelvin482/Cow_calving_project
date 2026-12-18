@@ -36,6 +36,12 @@ class VeterinaryDashboardViewTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Veterinary Dashboard")
+        self.assertContains(response, "What needs your attention?")
+        self.assertContains(response, "Cases needing attention")
+        self.assertContains(response, "Field visits")
+        self.assertContains(response, "Demo data")
+        self.assertNotContains(response, "Herd follow-up trend")
+        self.assertNotContains(response, "Farmer message preview")
         self.assertContains(response, "Overview")
         self.assertContains(response, "Active Case")
         self.assertContains(response, "Farm Map")
@@ -123,66 +129,75 @@ class VeterinaryDashboardViewTests(TestCase):
 
         self.assertEqual(response.status_code, 404)
 
-    def test_schedule_page_uses_planner_layout(self):
+    def test_schedule_page_focuses_on_calendar_and_selected_day_agenda(self):
         Profile.objects.create(user=self.user, role=self.role)
         self.client.force_login(self.user)
 
         response = self.client.get(reverse("veterinary_dashboard:schedule"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Schedule planner")
-        self.assertContains(response, "Calendar and route view")
-        self.assertContains(response, "Add visit to selected day")
+        self.assertContains(response, "Schedule")
+        self.assertContains(response, "Demo schedule")
+        self.assertContains(response, "Choose a date")
+        self.assertContains(response, "Add visit")
+        self.assertContains(response, "Draft only; saved in this browser.")
         self.assertContains(response, 'id="agenda-list"', html=False)
+        self.assertNotContains(response, "Planned days")
+        self.assertNotContains(response, "Assigned farms")
+        self.assertNotContains(response, "Keep this page simple")
 
-    def test_patients_page_uses_case_list_layout(self):
+    def test_patients_page_uses_case_queue_and_collapsed_details(self):
         Profile.objects.create(user=self.user, role=self.role)
         self.client.force_login(self.user)
 
         response = self.client.get(reverse("veterinary_dashboard:patients"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Selected active case")
-        self.assertContains(response, "Case health bar")
-        self.assertContains(response, "Progress tracker")
-        self.assertContains(response, "More filters")
-        self.assertContains(response, "Clinical snapshot")
-        self.assertContains(response, "Quick actions")
-        self.assertContains(response, "Mark as reviewed")
-        self.assertContains(response, "Send farmer update")
-        self.assertContains(response, "Schedule follow-up")
-        self.assertContains(response, "Complete case")
+        self.assertContains(response, "Active cases")
+        self.assertContains(response, "Case queue")
+        self.assertContains(response, "Demo data")
+        self.assertContains(response, "Next step")
+        self.assertContains(response, "More case details")
+        self.assertContains(response, "Needs review")
+        self.assertNotContains(response, "More filters")
+        self.assertNotContains(response, "Quick actions")
+        self.assertNotContains(response, "Mark as reviewed")
+        self.assertNotContains(response, "Send farmer update")
+        self.assertNotContains(response, "Schedule follow-up")
+        self.assertNotContains(response, "Complete case")
         self.assertNotContains(response, "AI recommendation")
+        self.assertNotContains(response, "ai_recommendation")
         self.assertNotContains(response, "Draft note for this case")
         self.assertContains(response, 'id="patient-list"', html=False)
-        self.assertContains(response, 'id="patient-message-panel"', html=False)
-        self.assertContains(response, 'id="patient-follow-up-panel"', html=False)
-        self.assertContains(response, 'id="patient-action-feedback"', html=False)
-        self.assertContains(response, 'data-row-menu-toggle', html=False)
-        self.assertContains(response, 'data-row-menu-link', html=False)
-        self.assertContains(response, 'data-row-menu-action="schedule_follow_up"', html=False)
+        self.assertContains(response, 'id="selected-case-detail"', html=False)
+        self.assertContains(response, 'data-case-filter="urgent"', html=False)
+        self.assertContains(response, 'data-case-filter="needs_review"', html=False)
 
-    def test_medical_records_page_uses_farm_relationship_layout(self):
+    def test_medical_records_page_focuses_on_selected_clinical_history(self):
         Profile.objects.create(user=self.user, role=self.role)
         self.client.force_login(self.user)
 
         response = self.client.get(reverse("veterinary_dashboard:medical_records"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Search by name or region...")
-        self.assertContains(response, "Herd overview")
-        self.assertContains(response, "View full herd")
+        self.assertContains(response, "Demo records")
+        self.assertContains(response, "Search farms, farmers, or cows")
+        self.assertContains(response, "Cows in review")
+        self.assertContains(response, "Clinical history")
         self.assertContains(response, "Selected record")
-        self.assertContains(response, "Vet update")
+        self.assertContains(response, "Next step · sample")
+        self.assertContains(response, "Animal details")
         self.assertContains(response, 'id="farm-case-list"', html=False)
         self.assertContains(response, 'id="farm-record-list"', html=False)
         self.assertContains(response, 'id="selected-record-title"', html=False)
-        self.assertContains(response, 'id="save-record-update"', html=False)
+        self.assertContains(response, 'id="medical-record-history"', html=False)
+        self.assertNotContains(response, "Save demo update")
+        self.assertNotContains(response, "Vet update")
         content = response.content.decode()
         self.assertLess(content.index("Green Valley Farm"), content.index("Moi Farm"))
         self.assertLess(content.index("Moi Farm"), content.index("Sunrise Dairy"))
 
-    def test_messages_thread_page_shows_live_reply_preview_panel(self):
+    def test_messages_thread_page_keeps_reply_composer_compact(self):
         Profile.objects.create(user=self.user, role=self.role)
         farmer_role, _ = Role.objects.get_or_create(
             slug="farmer",
@@ -217,9 +232,12 @@ class VeterinaryDashboardViewTests(TestCase):
         response = self.client.get(reverse("veterinary_dashboard:messages_thread", args=[thread.pk]))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Live vet preview")
+        self.assertContains(response, "Conversation")
+        self.assertContains(response, "Message history")
+        self.assertContains(response, "Attach an image")
         self.assertContains(response, 'data-reply-form', html=False)
-        self.assertContains(response, 'data-reply-preview', html=False)
+        self.assertNotContains(response, "Live vet preview")
+        self.assertNotContains(response, 'data-reply-preview', html=False)
 
     def test_veterinary_can_reply_to_farmer_thread_with_image(self):
         Profile.objects.create(user=self.user, role=self.role)

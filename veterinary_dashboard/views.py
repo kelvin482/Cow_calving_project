@@ -125,41 +125,6 @@ def _build_workspace_menu():
     ]
 
 
-def _build_summary_cards(farm_overview, overview_cases, schedule_rows):
-    total_cows = sum(farm["cow_count"] for farm in farm_overview)
-    urgent_cases = sum(1 for item in overview_cases if item["tone"] == "rose")
-    return [
-        {
-            "label": "Farms on route",
-            "value": str(len(farm_overview)),
-            "detail": "Farms scheduled for active follow-up",
-            "tone": "navy",
-            "icon": "farms",
-        },
-        {
-            "label": "Animals under review",
-            "value": str(total_cows),
-            "detail": "Cases being tracked across assigned herds",
-            "tone": "teal",
-            "icon": "cows",
-        },
-        {
-            "label": "Same-day reviews",
-            "value": str(urgent_cases),
-            "detail": "Clinical cases needing a same-day decision",
-            "tone": "amber",
-            "icon": "alert",
-        },
-        {
-            "label": "Booked visits",
-            "value": str(len(schedule_rows)),
-            "detail": "Field visits planned for today",
-            "tone": "rose",
-            "icon": "schedule",
-        },
-    ]
-
-
 def _build_visit_cards():
     return [
         {"time": "08:00", "title": "Moi Farm - John Otieno", "detail": "Rosa #011 - labour complications - Kisii", "status": "Urgent", "tag": "Calving", "tone": "rose"},
@@ -565,13 +530,6 @@ def _build_schedule_planner():
             )
 
     selected_visits = visits_by_day[selected_day]
-    total_planned_days = len([day for day, items in visits_by_day.items() if items])
-    total_urgent_visits = sum(
-        1
-        for items in visits_by_day.values()
-        for item in items
-        if item["tone"] == "rose"
-    )
     return {
         "month_label": f"{calendar.month_name[month]} {year}",
         "weekday_labels": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
@@ -581,16 +539,6 @@ def _build_schedule_planner():
         "selected_day_summary": "3 visits planned, 1 urgent case, 1 follow-up pending.",
         "schedule_seed_items": visits_by_day,
         "schedule_initial_items": selected_visits,
-        "planner_stats": [
-            {"label": "Planned days", "value": str(total_planned_days)},
-            {"label": "Urgent visits", "value": str(total_urgent_visits)},
-            {"label": "Assigned farms", "value": "4"},
-        ],
-        "planner_help": [
-            "Pick a date on the calendar to review that day's route.",
-            "Use Add visit to draft a new assignment in this browser for the demo.",
-            "Open the linked patient, lab, or telehealth page only when needed.",
-        ],
     }
 
 
@@ -601,47 +549,6 @@ def _build_dashboard_greeting() -> str:
     if hour < 18:
         return "good afternoon"
     return "good evening"
-
-
-def _build_overview_case_rows(records=None):
-    case_flags = {
-        "rose": "Respond now",
-        "amber": "Monitor",
-        "navy": "Review",
-    }
-    rows = []
-    for record in records or _build_patient_records():
-        rows.append(
-            {
-                "code": f"#C-{record['tag_number']}",
-                "detail": f"{record['farm']} · {record['issue']}",
-                "flag": case_flags.get(record["tone"], record["status"]),
-                "tone": record["tone"],
-            }
-        )
-    return rows
-
-
-def _build_dashboard_farm_cards():
-    farm_flags = {
-        "rose": "2 urgent",
-        "amber": "Monitoring",
-        "teal": "Stable",
-    }
-    cards = []
-    for farm in _build_farm_overview():
-        words = farm["name"].replace("-", " ").split()
-        initials = "".join(word[0].upper() for word in words[:2] if word) or "FM"
-        cards.append(
-            {
-                "name": farm["name"],
-                "detail": farm["detail"],
-                "flag": farm_flags.get(farm["tone"], farm["risk"]),
-                "initials": initials,
-                "tone": farm["tone"],
-            }
-        )
-    return cards
 
 
 def _build_overview_schedule_rows():
@@ -679,26 +586,6 @@ def _build_overview_schedule_rows():
     ]
 
 
-def _build_dashboard_quick_links():
-    return [
-        {
-            "label": "Farm map",
-            "description": "Open the geographic route view when distance and order matter more than the summary.",
-            "url": reverse("veterinary_dashboard:farm_map"),
-        },
-        {
-            "label": "Medical records",
-            "description": "Review farm-level cow files, breeding details, and treatment history in one place.",
-            "url": reverse("veterinary_dashboard:medical_records"),
-        },
-        {
-            "label": "Messages",
-            "description": "Open the farmer inbox when the next action is a reply rather than a visit.",
-            "url": reverse("veterinary_dashboard:messages"),
-        },
-    ]
-
-
 def _build_dashboard_alerts(records=None):
     alert_titles = {
         "rose": "Urgent calving case needs review",
@@ -722,38 +609,6 @@ def _build_dashboard_alerts(records=None):
             }
         )
     return alerts
-
-
-def _build_dashboard_message_preview():
-    return {
-        "farmer_name": "John Otieno",
-        "inbox_url": reverse("veterinary_dashboard:messages"),
-        "messages": [
-            {
-                "sender": "farmer",
-                "text": "Farmer John: Bella has been showing standing heat since early morning.",
-            },
-            {
-                "sender": "vet",
-                "text": "I can see Bella at 10 AM. I am sending the visit confirmation now.",
-            },
-        ],
-    }
-
-
-def _build_dashboard_trend_points():
-    return {
-        "range_label": "6 months",
-        "summary": "Follow-up completion trend for breeding checks, treatment reviews, and herd revisit work.",
-        "points": [
-            {"label": "Jan", "value": 34},
-            {"label": "Feb", "value": 42},
-            {"label": "Mar", "value": 39},
-            {"label": "Apr", "value": 56},
-            {"label": "May", "value": 48},
-            {"label": "Jun", "value": 61},
-        ],
-    }
 
 
 def _build_farm_marker_label(profile):
@@ -1341,7 +1196,6 @@ def _load_veterinary_message_state(request, thread_id=None):
 @role_required("veterinary")
 def dashboard_view(request):
     patient_records = _build_patient_records()
-    overview_case_rows = _build_overview_case_rows(patient_records)
     overview_schedule_rows = _build_overview_schedule_rows()
     farm_overview = _build_farm_overview()
     context = _build_common_context(
@@ -1359,20 +1213,8 @@ def dashboard_view(request):
     )
     context.update(
         {
-            "summary_cards": _build_summary_cards(
-                farm_overview,
-                overview_case_rows,
-                overview_schedule_rows,
-            ),
             "overview_schedule_rows": overview_schedule_rows,
-            # Keep the overview data intentionally compact so the dashboard
-            # stays close to the shared mockup and leaves deeper workflows for
-            # dedicated pages like patients, schedule, and farms.
-            "overview_case_rows": overview_case_rows,
             "dashboard_alerts": _build_dashboard_alerts(patient_records),
-            "dashboard_message_preview": _build_dashboard_message_preview(),
-            "dashboard_trend_points": _build_dashboard_trend_points(),
-            "dashboard_quick_links": _build_dashboard_quick_links(),
         }
     )
     return render(request, "veterinary_dashboard/dashboard.html", context)
@@ -1413,14 +1255,10 @@ def messages_view(request, thread_id=None):
         page_title="Veterinary Messages | CowCalving",
         page_eyebrow="Clinical messaging",
         page_heading="Messages",
-        page_intro="Review farmer context, attachments, and the next reply in one focused inbox.",
+        page_intro="Open a farmer conversation to review updates and reply.",
     )
     context.update(
         {
-            "header_primary_action": {
-                "label": "Open notifications",
-                "url": reverse("veterinary_dashboard:notifications"),
-            },
             "conversation_threads": thread_list,
             "selected_thread": selected_thread,
             "selected_thread_participants": _build_thread_participants_for_veterinary(selected_thread)
@@ -1481,8 +1319,8 @@ def schedule_view(request):
         request,
         page_title="Veterinary Schedule | CowCalving",
         page_eyebrow="Schedule",
-        page_heading="Plan the day clearly",
-        page_intro="Use one simple planner for visits, follow-up, and route order.",
+        page_heading="Schedule",
+        page_intro="Select a date to review the visit agenda.",
     )
     context.update(_build_schedule_planner())
     return render(request, "veterinary_dashboard/schedule.html", context)
@@ -1490,40 +1328,46 @@ def schedule_view(request):
 @login_required
 @role_required("veterinary")
 def patients_view(request):
-    patient_records = _build_patient_records()
+    queue_fields = (
+        "id",
+        "name",
+        "farm",
+        "owner",
+        "location",
+        "breed",
+        "tag_number",
+        "issue",
+        "summary",
+        "tone",
+        "next_step",
+        "last_update",
+        "stats",
+        "medical_note",
+        "history",
+        "primary_url",
+        "primary_label",
+        "secondary_url",
+        "secondary_label",
+        "stage_group_label",
+        "priority_group",
+        "priority_label",
+    )
+    # Send only fields used by the case queue; keep unused demo recommendations
+    # and action data out of the browser payload.
+    patient_records = [
+        {field: record[field] for field in queue_fields}
+        for record in _build_patient_records()
+    ]
     context = _build_common_context(
         request,
         page_title="Veterinary Active Case | CowCalving",
         page_eyebrow="Active case",
-        page_heading="Work from one active case at a time",
-        page_intro="Keep the case queue short, open one animal, and make the next action obvious for the vet.",
+        page_heading="Active cases",
+        page_intro="Search the sample queue, choose a case, and review its next step.",
     )
     context.update(
         {
             "patient_records": patient_records,
-            "patient_stats": [
-                {"label": "Open cases", "value": str(len(patient_records))},
-                {
-                    "label": "Urgent",
-                    "value": str(
-                        sum(
-                            1
-                            for item in patient_records
-                            if item["priority_group"] == "urgent"
-                        )
-                    ),
-                },
-                {
-                    "label": "Waiting result",
-                    "value": str(
-                        sum(
-                            1
-                            for item in patient_records
-                            if item["stage_group"] == "waiting_result"
-                        )
-                    ),
-                },
-            ],
             "patient_seed_record": patient_records[0],
         }
     )
@@ -1556,25 +1400,16 @@ def medical_records_view(request):
         request,
         page_title="Veterinary Medical Records | CowCalving",
         page_eyebrow="Medical records",
-        page_heading="Open a farm, then inspect one affected cow",
-        page_intro="Move from active farms to affected cows to image-backed records in one short, readable flow.",
+        page_heading="Medical records",
+        page_intro="Choose a farm, cow, and sample clinical note to review.",
     )
     context.update(
         {
-            "header_primary_action": {
-                "label": "Open active case",
-                "url": reverse("veterinary_dashboard:patients"),
-            },
             "medical_record_summary": workspace["summary"],
             "medical_record_farms": farms,
             "medical_record_seed_farm": seed_farm,
             "medical_record_seed_cow": seed_cow,
             "medical_record_seed_record": seed_record,
-            "record_support_actions": [
-                {"label": "Open active case", "description": "Jump into the live case workspace when the next action becomes urgent.", "url": reverse("veterinary_dashboard:patients")},
-                {"label": "Open labs", "description": "Review the full result when the short record summary is not enough.", "url": reverse("veterinary_dashboard:labs")},
-                {"label": "Open farm map", "description": "Switch to the route view if the next action becomes a physical visit.", "url": reverse("veterinary_dashboard:farm_map")},
-            ],
         }
     )
     return render(request, "veterinary_dashboard/medical_records.html", context)
