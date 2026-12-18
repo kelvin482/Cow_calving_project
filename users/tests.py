@@ -292,5 +292,5 @@ class ProfileViewTests(TestCase):
         response = self.client.get(reverse("users:profile_edit"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Save Profile")
+        self.assertContains(response, "Save changes")
         self.assertContains(response, "Open Menu")

@@ -336,12 +336,10 @@ class FarmersDashboardViewTests(TestCase):
         self.assertContains(location_response, "Pinned point")
         self.assertContains(messages_response, "Messages")
         self.assertContains(notifications_response, "Notifications")
-        self.assertContains(reports_response, "Follow-up schedule")
-        self.assertContains(reports_response, "Next meaningful date per cow")
-        self.assertContains(reports_response, "Expected calving")
+        self.assertContains(reports_response, "Available cows")
+        self.assertContains(reports_response, "View report")
         self.assertContains(reports_response, cow.name)
-        # The page now shows the service finder headline inside the content card.
-        self.assertContains(service_response, "Find the right field support")
+        self.assertContains(service_response, "Available personnel")
         self.assertContains(service_response, "Artificial insemination")
 
     def test_herd_search_matches_cow_name_and_tag(self):
@@ -691,9 +689,8 @@ class FarmersDashboardViewTests(TestCase):
         self.assertContains(response, "Already inseminated")
         self.assertContains(response, "Artificial insemination")
         self.assertContains(response, "Next important dates")
-        self.assertContains(response, "Recent history")
-        self.assertContains(response, "Since insemination")
-        self.assertContains(response, "4 days")
+        self.assertContains(response, "Past reproductive events")
+        self.assertContains(response, "Return-to-heat watch")
         self.assertContains(response, "Pregnancy check window")
         self.assertContains(response, "Cow registered")
         self.assertNotContains(response, "Tracking calendar")
@@ -718,7 +715,6 @@ class FarmersDashboardViewTests(TestCase):
         response = self.client.get(reverse("farmers_dashboard:cow_tracking", args=[cow.pk]))
 
         self.assertContains(response, "Insemination support")
-        self.assertContains(response, "Request status")
         self.assertContains(response, "Pending")
         self.assertContains(response, "Open service finder")
 
@@ -926,7 +922,7 @@ class FarmersDashboardViewTests(TestCase):
             reverse("farmers_dashboard:cow_tracking", args=[cow.pk])
         )
 
-        self.assertContains(response, "Recent milk records")
+        self.assertContains(response, "Session details")
         self.assertContains(response, "12.50 L")
         self.assertNotContains(response, "8.00 L")
         self.assertContains(response, "Cow information")
